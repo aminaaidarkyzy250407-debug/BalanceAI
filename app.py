@@ -2,6 +2,9 @@ import streamlit as st
 import pandas as pd
 import joblib
 from pathlib import Path
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
+from supabase import create_client
 
 # BalanceAI MVP — интерфейс для уже обученной модели Random Forest.
 # Файл balanceai_model.pkl должен находиться рядом с app.py.
@@ -25,14 +28,108 @@ def load_model():
         st.stop()
     return joblib.load(MODEL_PATH)
 
-model = load_model()
-
 st.title("🌿 BalanceAI")
+st.caption("Личный дневник сна и учебной нагрузки")
+if "supabase_client" not in st.session_state:
+    try:
+        st.session_state.supabase_client = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
+    except Exception:
+        st.error("Проверьте SUPABASE_URL и SUPABASE_KEY в Streamlit Secrets.")
+        st.stop()
+sb = st.session_state.supabase_client
+if not st.session_state.get("logged_in"):
+    mode = st.radio("Личный кабинет", ["Вход", "Регистрация"], horizontal=True)
+    with st.form("auth"):
+        email = st.text_input("Электронная почта")
+        password = st.text_input("Пароль", type="password")
+        submitted = st.form_submit_button("Войти" if mode == "Вход" else "Создать аккаунт")
+    if submitted:
+        try:
+            if mode == "Регистрация":
+                result = sb.auth.sign_up({"email": email.strip(), "password": password})
+            else:
+                result = sb.auth.sign_in_with_password({"email": email.strip(), "password": password})
+            if result.session:
+                st.session_state.logged_in = True
+                st.rerun()
+            else:
+                st.info("Проверьте почту, подтвердите адрес и войдите в аккаунт.")
+        except Exception:
+            st.error("Не удалось выполнить вход или регистрацию. Проверьте данные и подтверждение почты.")
+    st.stop()
+try:
+    user = sb.auth.get_user().user
+    if not user:
+        raise ValueError("No user")
+except Exception:
+    st.session_state.pop("logged_in", None)
+    st.session_state.pop("supabase_client", None)
+    st.rerun()
+with st.sidebar:
+    st.caption(user.email)
+    if st.button("Выйти из аккаунта"):
+        try:
+            sb.auth.sign_out()
+        except Exception:
+            pass
+        st.session_state.clear()
+        st.rerun()
+page = st.radio("Раздел", ["🌙 Трекер сна", "📚 Анализ ИИ"], horizontal=True)
+if page == "🌙 Трекер сна":
+    today = datetime.now(ZoneInfo("Asia/Almaty")).date()
+    st.header("Ваш сон")
+    with st.form("sleep"):
+        day = st.date_input("Дата отхода ко сну", today - timedelta(days=1), max_value=today)
+        a,b = st.columns(2)
+        bed = a.time_input("Время засыпания", time(23,0))
+        wake = b.time_input("Время пробуждения", time(7,0))
+        quality = st.slider("Качество сна", 1, 5, 3)
+        awakenings = st.number_input("Ночные пробуждения", 0, 100, 0)
+        save = st.form_submit_button("Сохранить запись", type="primary")
+    if save:
+        start = datetime.combine(day, bed)
+        finish = datetime.combine(day, wake)
+        if finish < start:
+            finish += timedelta(days=1)
+        hours = round((finish-start).total_seconds()/3600, 2)
+        if hours <= 0 or finish > datetime.now(ZoneInfo("Asia/Almaty")).replace(tzinfo=None):
+            st.error("Проверьте время: сон должен быть завершён, а время начала и окончания — различаться.")
+        else:
+            try:
+                row = dict(user_id=user.id, sleep_date=day.isoformat(), bedtime=bed.isoformat(), wake_time=wake.isoformat(), duration_hours=hours, sleep_quality=quality, awakenings=int(awakenings))
+                existing = sb.table("sleep_logs").select("id").eq("user_id",user.id).eq("sleep_date",day.isoformat()).execute().data
+                if existing:
+                    sb.table("sleep_logs").update(row).eq("user_id",user.id).eq("id",existing[0]["id"]).execute()
+                else:
+                    sb.table("sleep_logs").insert(row).execute()
+                st.success("Запись сохранена. Повторный ввод за ту же дату обновляет запись.")
+            except Exception:
+                st.error("Не удалось сохранить запись. Проверьте таблицу и политики RLS.")
+    st.subheader("Последние 7 ночей")
+    last = today - timedelta(days=1)
+    first = last - timedelta(days=6)
+    try:
+        rows = sb.table("sleep_logs").select("*").eq("user_id",user.id).gte("sleep_date",first.isoformat()).lte("sleep_date",last.isoformat()).order("sleep_date").execute().data
+        if rows:
+            df = pd.DataFrame(rows).drop_duplicates("sleep_date", keep="last")
+            df["duration_hours"] = pd.to_numeric(df["duration_hours"])
+            a,b,c = st.columns(3)
+            a.metric("Средний сон", f"{df.duration_hours.mean():.1f} ч")
+            b.metric("Записано ночей", f"{len(df)}/7")
+            c.metric("Среднее качество", f"{df.sleep_quality.mean():.1f}/5")
+            chart = df.set_index("sleep_date")[["duration_hours"]].reindex([(first+timedelta(days=i)).isoformat() for i in range(7)])
+            st.bar_chart(chart.rename(columns={"duration_hours":"Часы сна"}))
+            st.caption("Пропуски — ночи без записи. Длительность рассчитывается по времени засыпания и пробуждения, без вычитания времени бодрствования ночью.")
+            st.dataframe(df[["sleep_date","bedtime","wake_time","duration_hours","sleep_quality","awakenings"]].rename(columns={"sleep_date":"Дата","bedtime":"Засыпание","wake_time":"Пробуждение","duration_hours":"Часы","sleep_quality":"Качество","awakenings":"Пробуждения"}), hide_index=True)
+        else:
+            st.info("Добавьте первую запись о сне за последние семь завершённых ночей.")
+    except Exception:
+        st.error("Не удалось загрузить историю сна.")
+    st.stop()
+
+model = load_model()
 st.subheader("Оценка учебной нагрузки и восстановления")
-st.caption(
-    "Демонстрационный прототип для выявления признаков перегрузки. "
-    "Не является медицинской диагностикой."
-)
+st.caption("Демонстрационная модель на синтетических данных. Не медицинская диагностика.")
 
 with st.sidebar:
     st.header("📚 Учебная нагрузка")
