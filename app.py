@@ -146,8 +146,8 @@ if not st.session_state.get('logged_in'):
             token = st.text_input('Код из письма', max_chars=8)
             verify = st.form_submit_button('Подтвердить код')
         if verify:
-            if '@' not in email or len(token) != 6 or not token.isascii() or not token.isdigit():
-                st.error('Введите почту и шестизначный код.')
+            if '@' not in email or len(token) not in (6, 8) or not token.isascii() or not token.isdigit():
+                st.error('Введите почту и код из письма.')
             else:
                 try:
                     result = sb.auth.verify_otp({'email': email, 'token': token, 'type': 'recovery' if recovery else 'email'})
