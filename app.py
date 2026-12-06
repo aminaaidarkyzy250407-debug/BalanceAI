@@ -37,25 +37,130 @@ if "supabase_client" not in st.session_state:
         st.error("Проверьте SUPABASE_URL и SUPABASE_KEY в Streamlit Secrets.")
         st.stop()
 sb = st.session_state.supabase_client
-if not st.session_state.get("logged_in"):
-    mode = st.radio("Личный кабинет", ["Вход", "Регистрация"], horizontal=True)
-    with st.form("auth"):
-        email = st.text_input("Электронная почта")
-        password = st.text_input("Пароль", type="password")
-        submitted = st.form_submit_button("Войти" if mode == "Вход" else "Создать аккаунт")
-    if submitted:
-        try:
-            if mode == "Регистрация":
-                result = sb.auth.sign_up({"email": email.strip(), "password": password})
-            else:
-                result = sb.auth.sign_in_with_password({"email": email.strip(), "password": password})
-            if result.session:
-                st.session_state.logged_in = True
+import time as clock
+
+def auth_error(exc):
+    code = str(getattr(exc, 'code', '') or '').lower()
+    msg = str(exc).lower()
+    combined = code + ' ' + msg
+    if 'rate_limit' in combined or '429' in combined or 'seconds' in combined:
+        st.error('Слишком много запросов. Подождите минимум 60 секунд.')
+    elif 'email_not_confirmed' in combined or 'email not confirmed' in combined:
+        st.error('Почта не подтверждена. Выберите раздел подтверждения почты.')
+    elif 'otp_expired' in combined or 'token' in combined and ('invalid' in combined or 'expired' in combined):
+        st.error('Код неверный или истёк. Запросите новый код.')
+    elif 'invalid_credentials' in combined or 'invalid login credentials' in combined:
+        st.error('Неверная почта или пароль. Проверьте данные или восстановите пароль.')
+    elif 'weak_password' in combined or 'password should' in combined:
+        st.error('Пароль слишком простой. Используйте не менее 8 символов.')
+    elif 'smtp' in combined or 'sending' in combined or '534' in combined:
+        st.error('Не удалось отправить письмо. Обратитесь к администратору сайта.')
+    else:
+        st.error('Не удалось выполнить запрос. Попробуйте позже. Если ошибка повторяется, обратитесь к администратору.')
+
+def send_allowed(email):
+    key = email.lower()
+    sent = st.session_state.setdefault('email_requests', {})
+    if clock.monotonic() - sent.get(key, -1000) < 60:
+        st.warning('Подождите 60 секунд перед повторной отправкой.')
+        return False
+    sent[key] = clock.monotonic()
+    return True
+
+def login_success(result):
+    if result.session:
+        st.session_state.logged_in = True
+        st.rerun()
+    else:
+        st.info('Теперь войдите с электронной почтой и паролем.')
+
+if st.session_state.get('recovering'):
+    st.subheader('Новый пароль')
+    with st.form('new_password'):
+        new = st.text_input('Новый пароль', type='password')
+        repeat = st.text_input('Повторите пароль', type='password')
+        change = st.form_submit_button('Сохранить пароль')
+    if change:
+        if len(new) < 8 or new != repeat:
+            st.error('Пароли должны совпадать и содержать не менее 8 символов.')
+        else:
+            try:
+                sb.auth.update_user({'password': new})
+                sb.auth.sign_out()
+                st.session_state.clear()
+                st.session_state.auth_notice = 'Пароль изменён. Войдите с новым паролем.'
                 st.rerun()
-            else:
-                st.info("Проверьте почту, подтвердите адрес и войдите в аккаунт.")
+            except Exception as exc:
+                auth_error(exc)
+    if st.button('Отмена восстановления'):
+        try:
+            sb.auth.sign_out()
         except Exception:
-            st.error("Не удалось выполнить вход или регистрацию. Проверьте данные и подтверждение почты.")
+            pass
+        st.session_state.clear()
+        st.rerun()
+    st.stop()
+
+if not st.session_state.get('logged_in'):
+    if st.session_state.get('auth_notice'):
+        st.success(st.session_state.pop('auth_notice'))
+    mode = st.radio('Личный кабинет', ['Вход', 'Регистрация', 'Подтверждение почты', 'Забыли пароль?'], key='auth_mode')
+    email = st.text_input('Электронная почта', key='auth_email').strip().lower()
+    if mode in ('Вход', 'Регистрация'):
+        with st.form('auth'):
+            password = st.text_input('Пароль', type='password')
+            submitted = st.form_submit_button('Войти' if mode == 'Вход' else 'Создать аккаунт')
+        if submitted:
+            if '@' not in email or not password:
+                st.error('Введите почту и пароль.')
+            elif mode == 'Регистрация' and len(password) < 8:
+                st.error('Используйте пароль не менее 8 символов.')
+            else:
+                try:
+                    if mode == 'Вход':
+                        login_success(sb.auth.sign_in_with_password({'email': email, 'password': password}))
+                    elif send_allowed(email):
+                        result = sb.auth.sign_up({'email': email, 'password': password})
+                        if result.session:
+                            login_success(result)
+                        else:
+                            st.success('Если регистрация доступна, код отправлен. Откройте раздел «Подтверждение почты».')
+                except Exception as exc:
+                    auth_error(exc)
+    else:
+        recovery = mode == 'Забыли пароль?'
+        st.caption('Введите шестизначный код из последнего письма. Не сообщайте его другим людям.')
+        if st.button('Отправить код' if recovery else 'Отправить код повторно'):
+            if '@' not in email:
+                st.error('Введите электронную почту.')
+            elif send_allowed(email):
+                try:
+                    if recovery:
+                        sb.auth.reset_password_for_email(email)
+                    else:
+                        sb.auth.resend({'type': 'signup', 'email': email})
+                    st.success('Если аккаунт подходит для этой операции, письмо отправлено.')
+                except Exception as exc:
+                    auth_error(exc)
+        with st.form('verify_code'):
+            token = st.text_input('Код из письма', max_chars=6)
+            verify = st.form_submit_button('Подтвердить код')
+        if verify:
+            if '@' not in email or len(token) != 6 or not token.isascii() or not token.isdigit():
+                st.error('Введите почту и шестизначный код.')
+            else:
+                try:
+                    result = sb.auth.verify_otp({'email': email, 'token': token, 'type': 'recovery' if recovery else 'email'})
+                    if recovery:
+                        if result.session:
+                            st.session_state.recovering = True
+                            st.rerun()
+                        else:
+                            st.error('Не удалось открыть сессию восстановления. Запросите новый код.')
+                    else:
+                        login_success(result)
+                except Exception as exc:
+                    auth_error(exc)
     st.stop()
 try:
     user = sb.auth.get_user().user
@@ -131,7 +236,7 @@ model = load_model()
 st.subheader("Оценка учебной нагрузки и восстановления")
 st.caption("Демонстрационная модель на синтетических данных. Не медицинская диагностика.")
 
-with st.sidebar:
+with st.container():
     st.header("📚 Учебная нагрузка")
     deadlines = st.slider("Дедлайны на ближайшие дни", 0, 7, 2)
     study_tasks = st.slider("Количество учебных задач", 1, 11, 4)
@@ -237,4 +342,4 @@ if analyze:
         "диагностику или точность выявления выгорания у реальных студентов."
     )
 else:
-    st.info("Измените показатели в панели слева и нажмите «Проанализировать состояние».")
+    st.info("Измените показатели выше и нажмите «Проанализировать состояние».")
