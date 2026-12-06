@@ -143,7 +143,7 @@ if not st.session_state.get('logged_in'):
                 except Exception as exc:
                     auth_error(exc)
         with st.form('verify_code'):
-            token = st.text_input('Код из письма', max_chars=6)
+            token = st.text_input('Код из письма', max_chars=8)
             verify = st.form_submit_button('Подтвердить код')
         if verify:
             if '@' not in email or len(token) != 6 or not token.isascii() or not token.isdigit():
