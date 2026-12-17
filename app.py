@@ -580,8 +580,15 @@ def render_analysis(rows):
         sample = pd.DataFrame([values], columns=FEATURES)
         prediction = str(model.predict(sample)[0])
         probabilities = model.predict_proba(sample)[0] if hasattr(model, "predict_proba") else None
-    except Exception:
-        st.error("Модель ИИ не загрузилась или не смогла обработать данные. Проверьте файл balanceai_model.pkl.")
+    except Exception as exc:
+        # Техническая ошибка видна администратору в Streamlit Logs, но не пользователям.
+        import traceback
+        print("[BalanceAI] AI model prediction failure:", type(exc).__name__, flush=True)
+        traceback.print_exc()
+        st.error(
+            "Анализ ИИ временно недоступен. "
+            "Администратор может найти подробности в Streamlit → Manage app → Logs."
+        )
         return
 
     icon, label, advice = ZONES.get(
