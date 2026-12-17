@@ -347,8 +347,8 @@ def render_home(rows, demo):
             .reindex(days)
             .rename(columns={"duration_hours": "Часы сна"})
         )
-        st.bar_chart(chart, height=260, color="#76a897")
-        st.caption("Столбцы показывают часы сна. Пустые дни — нет записи.")
+        st.bar_chart(chart, height=260, color="#a78bfa")
+        st.caption("Фиолетовые столбцы показывают часы сна. Пустые дни — нет записи.")
     stats = portal_stats()
     st.markdown('<div class="section-kicker">Связь с учебным порталом</div>', unsafe_allow_html=True)
     st.markdown("#### Учебная нагрузка (демо)")
@@ -746,116 +746,108 @@ def render_about():
 st.markdown(
     """
 <style>
-/* BalanceAI design system — distinct independent student project */
-:root {
-  --ba-green:#163d31;
-  --ba-green-2:#255b49;
-  --ba-mint:#8bb4a5;
-  --ba-paper:#f5f8f5;
-  --ba-border:rgba(57,100,79,.17);
+/* BalanceAI • Midnight Violet, custom student project design. */
+:root { color-scheme:dark; --ba-violet:#a78bfa; --ba-bg:#12111c; --ba-card:#211f2f; }
+[data-testid="stAppViewContainer"]{
+  background:radial-gradient(ellipse 60% 360px at 85% 0%,rgba(112,65,218,.22),transparent),
+             radial-gradient(ellipse 48% 350px at 5% 15%,rgba(139,92,246,.14),transparent),
+             #12111c;
+  color:#f5f1ff;
 }
-[data-testid="stAppViewContainer"] {
-  background:linear-gradient(180deg,#f5f8f6 0%,#ffffff 270px);
-}
-[data-testid="stHeader"] {background:rgba(245,248,246,.78);}
-.main .block-container {
-  max-width:1120px;
-  padding-top:1.2rem;
-  padding-bottom:3rem;
-}
-h1,h2,h3 {letter-spacing:-.025em;}
-h2,h3 {color:#1b3f33;}
+[data-testid="stHeader"] {background:rgba(18,17,28,.88);}
+[data-testid="stAppViewContainer"] h1,
+[data-testid="stAppViewContainer"] h2,
+[data-testid="stAppViewContainer"] h3,
+[data-testid="stAppViewContainer"] h4 {color:#f5f1ff;}
+[data-testid="stAppViewContainer"] p,
+[data-testid="stAppViewContainer"] label {color:#ede7fb;}
+[data-testid="stAppViewContainer"] [data-testid="stCaptionContainer"] p {color:#aaa4bd;}
+.main .block-container {max-width:1120px;padding-top:1.3rem;padding-bottom:3.3rem;}
+h1,h2,h3 {letter-spacing:-.035em;}
 .hero {
-  border-radius:24px;
-  padding:30px 34px;
-  margin:7px 0 20px;
-  background:linear-gradient(115deg,#123b30 5%,#245f49 68%,#326d56);
-  box-shadow:0 12px 35px rgba(20,63,47,.13);
+  isolation:isolate;position:relative;overflow:hidden;
+  border-radius:25px;padding:35px 40px;margin:8px 0 25px;
+  background:linear-gradient(110deg,#231b38 0%,#222035 50%,#2e214e 100%);
+  border:1px solid rgba(194,171,253,.2);
+  box-shadow:0 16px 50px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.06);
 }
-.hero .hero-eyebrow {
-  display:inline-block; font-size:.72rem; font-weight:750; letter-spacing:.16em;
-  text-transform:uppercase; color:#b4dbcc; margin-bottom:12px;
+.hero:before{
+  content:"";position:absolute;z-index:-1;width:300px;height:300px;
+  right:-50px;top:-140px;border-radius:50%;
+  background:radial-gradient(circle,rgba(157,92,255,.55),rgba(124,58,237,.14) 45%,transparent 70%);
+  filter:blur(15px);
 }
-.hero h1 {font-size:2.25rem; line-height:1.1; color:white!important; margin:0;}
-.hero p {color:#d8ece3; margin:12px 0 0; font-size:1.02rem;}
-.hero .hero-line {
-  height:1px; background:rgba(255,255,255,.19); margin:19px 0 14px;
+.hero:after{
+  content:"";position:absolute;z-index:-1;width:200px;height:180px;
+  right:180px;bottom:-130px;border-radius:50%;
+  background:rgba(144,103,255,.22);filter:blur(50px);
 }
-.hero .hero-meta {color:#b7d8cb;font-size:.82rem;}
-div[data-testid="stMetric"] {
-  border:1px solid var(--ba-border);
-  border-radius:18px;
-  padding:1.05rem 1.12rem;
-  background:#ffffff;
-  min-height:120px;
-  box-shadow:0 5px 18px rgba(19,70,48,.035);
+.hero .hero-eyebrow {display:inline-flex;font-size:.73rem;font-weight:750;letter-spacing:.14em;
+  text-transform:uppercase;color:#d5c4ff;margin-bottom:16px;}
+.hero h1{font-size:2.65rem;line-height:1.13;color:#fff!important;margin:0;font-weight:800;}
+.hero p{color:#ded4f3!important;margin:14px 0 0;font-size:1.05rem;}
+.hero .hero-line{height:1px;background:rgba(255,255,255,.15);margin:24px 0 14px;}
+.hero .hero-meta{color:#b9acd5;font-size:.85rem;}
+div[data-testid="stMetric"]{
+  border:1px solid rgba(186,160,255,.17);border-radius:20px;
+  padding:1.15rem 1.15rem;background:linear-gradient(145deg,#272336,#1e1c2b);
+  min-height:124px;box-shadow:0 6px 22px rgba(0,0,0,.13);
 }
-[data-testid="stMetricLabel"] {color:#65786f;}
-[data-testid="stMetricValue"] {color:#235c47;letter-spacing:-.04em;}
-div[data-testid="stVerticalBlockBorderWrapper"] > div {
-  border-radius:18px;
+[data-testid="stMetricLabel"]{color:#b5a9cf;}
+[data-testid="stMetricValue"]{color:#d4bdff;letter-spacing:-.03em;font-weight:700;}
+div[data-testid="stForm"]{
+  background:rgba(37,33,53,.75);border:1px solid rgba(184,158,255,.19);
+  border-radius:20px;padding:22px;
 }
-div[data-testid="stForm"] {
-  border:1px solid var(--ba-border);
-  background:#fff;
-  border-radius:19px;
-  padding:20px;
+[data-testid="stVerticalBlockBorderWrapper"] > div {border-radius:18px;}
+div.stButton > button,div.stFormSubmitButton > button,div.stDownloadButton > button{
+  border-radius:12px;font-weight:650;min-height:42px;transition:all .14s ease;
 }
-div.stButton > button, div.stFormSubmitButton > button,
-div.stDownloadButton > button {
-  border-radius:12px;
-  font-weight:600;
-  min-height:40px;
+div.stButton > button[kind="primary"],div.stFormSubmitButton > button[kind="primary"]{
+  background:linear-gradient(95deg,#7150db,#9469f1);border:1px solid #926cf2;color:#fff;
+  box-shadow:0 5px 18px rgba(123,81,223,.21);
 }
-div.stButton > button[kind="primary"],
-div.stFormSubmitButton > button[kind="primary"] {
-  background:#28694f;
-  border-color:#28694f;
-  color:white;
+div.stButton > button[kind="primary"]:hover,div.stFormSubmitButton > button[kind="primary"]:hover{
+  color:#fff;background:#a17afe;border-color:#bba0ff;
 }
-div.stButton > button[kind="primary"]:hover,
-div.stFormSubmitButton > button[kind="primary"]:hover {
-  background:#174d39;
-  border-color:#174d39;
-  color:white;
+[data-testid="stRadio"] div[role="radiogroup"]{gap:8px;flex-wrap:wrap;}
+[data-testid="stRadio"] div[role="radiogroup"] label{
+  border:1px solid rgba(192,173,239,.17);background:#272238;
+  padding:10px 14px;border-radius:13px;white-space:normal;
 }
-[data-testid="stAlert"] {border-radius:13px;}
-[data-testid="stExpander"] {border-radius:14px;overflow:hidden;}
-[data-testid="stDataFrame"] {border-radius:14px;overflow:hidden;}
-[data-testid="stRadio"] div[role="radiogroup"] {
-  gap:7px; flex-wrap:wrap;
+[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked){
+  background:rgba(120,83,222,.27);border-color:rgba(189,156,255,.66);
 }
-[data-testid="stRadio"] div[role="radiogroup"] label {
-  padding:9px 13px;
-  border-radius:12px;
-  background:#ffffff;
-  border:1px solid rgba(52,101,74,.15);
+[data-testid="stRadio"] div[role="radiogroup"] label p {color:#eee7ff;}
+[data-testid="stAppViewContainer"] input,
+[data-testid="stAppViewContainer"] textarea{
+  color:#f7f2ff!important;-webkit-text-fill-color:#f7f2ff;
 }
-[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
-  background:#e7f3ed;
-  border-color:rgba(38,106,79,.3);
+[data-testid="stAppViewContainer"] input::placeholder,
+[data-testid="stAppViewContainer"] textarea::placeholder{
+  color:#a39ab6;-webkit-text-fill-color:#a39ab6;
 }
-.section-kicker {
-  font-size:.72rem;letter-spacing:.13em;font-weight:750;
-  text-transform:uppercase;color:#597f6d;margin:15px 0 2px;
-}
-.caption-banner {
-  border-radius:14px;background:#eaf3ed;padding:14px 17px;
-  color:#285a43;font-size:.88rem;
-}
-@media(max-width:700px) {
-  .main .block-container {padding:1rem .75rem 2rem;}
-  .hero {padding:23px 20px;border-radius:18px;}
-  .hero h1 {font-size:1.85rem;}
-  .hero p {font-size:.92rem;}
-  div[data-testid="stMetric"] {min-height:106px;padding:.78rem;}
-  [data-testid="stMetricValue"] {font-size:1.35rem;}
+[data-testid="stAlert"]{border-radius:15px;}
+[data-testid="stExpander"]{border-radius:15px;overflow:hidden;}
+[data-testid="stDataFrame"]{border-radius:15px;overflow:hidden;}
+.section-kicker{font-size:.73rem;letter-spacing:.14em;font-weight:750;text-transform:uppercase;
+  color:#bda5f8;margin:18px 0 4px;}
+.caption-banner{border-radius:14px;background:#302748;padding:14px 17px;color:#e6d9ff;font-size:.9rem;}
+@media(max-width:700px){
+  .main .block-container{padding:1rem .75rem 2rem;}
+  .hero{padding:27px 22px;border-radius:20px;margin-bottom:18px;}
+  .hero h1{font-size:2.1rem;}
+  .hero p{font-size:.94rem;}
+  div[data-testid="stMetric"]{padding:.84rem;min-height:105px;}
+  [data-testid="stMetricValue"]{font-size:1.28rem;}
+  div[data-testid="stForm"]{padding:15px;}
+  [data-testid="stRadio"] div[role="radiogroup"] label{padding:8px 9px;}
 }
 </style>
 <div class="hero">
-  <div class="hero-eyebrow">Студенческий проект · ИИ и благополучие</div>
+  <div class="hero-eyebrow">BALANCEAI / STUDENT WELLBEING</div>
   <h1>🌿 BalanceAI</h1>
-  <p>Твой баланс между учёбой и отдыхом</p>
+  <p>Умный баланс между учёбой и отдыхом</p>
   <div class="hero-line"></div>
   <div class="hero-meta">Учебные дедлайны · Сон · Персональные рекомендации</div>
 </div>
