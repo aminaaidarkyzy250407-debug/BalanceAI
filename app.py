@@ -145,7 +145,28 @@ def auth_error_message(exc):
         return "Пароль слишком простой. Попробуйте более сложный пароль."
     if "smtp" in value or "sending" in value or "534" in value:
         return "Сервис отправки почты временно недоступен. Сообщите администратору."
-    return "Операция не выполнена. Проверьте данные и повторите попытку."
+    if "network" in value or "connect" in value or "timeout" in value:
+        return "Нет связи с Supabase. Проверьте интернет и повторите попытку."
+    if "invalid api key" in value or "invalid jwt" in value:
+        return "Ошибка подключения к Supabase. Администратору нужно проверить ключ приложения."
+    if "signup_disabled" in value or "signups not allowed" in value:
+        return "Регистрация временно отключена в настройках Supabase."
+    # Не показываем необработанный текст исключения: он может включать личные данные.
+    error_type = type(exc).__name__
+    status = str(getattr(exc, "status", "") or getattr(exc, "status_code", "") or "")
+    safe_code = str(getattr(exc, "code", "") or "")
+    print(
+        f"[BalanceAI auth] {error_type}; status={status[:12]}; code={safe_code[:80]}",
+        flush=True,
+    )
+    marker = f"Код: {safe_code[:60]}" if safe_code else f"Тип: {error_type}"
+    if status:
+        marker += f", HTTP {status[:12]}"
+    return (
+        "Не удалось войти. " + marker +
+        ". Проверьте статус учётной записи в Supabase → Authentication → Users. "
+        "Если ошибка повторяется, сообщите её код администратору."
+    )
 
 
 def allowed_to_send(email):
