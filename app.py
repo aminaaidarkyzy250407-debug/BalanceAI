@@ -311,8 +311,17 @@ def render_home(rows, demo):
     a.metric("Средний сон", format_hours(seven.duration_hours.mean()) if not seven.empty else "—")
     b.metric("Ночей с записью", f"{len(seven)} / 7")
     c.metric("Качество сна", f"{seven.sleep_quality.mean():.1f} / 5" if not seven.empty else "—")
+    stats = portal_stats()
+    st.markdown("#### Нагрузка из учебного портала (демо)")
+    left, right = st.columns(2)
+    left.metric("Горящие дедлайны (7 дней)", stats["actual_due"])
+    right.metric("Активные задания", stats["actual_tasks"])
+    st.info(
+        "🔗 Данные синхронизированы с симуляцией учебного портала. "
+        "Измените задания в портале — и показатели автоматически изменятся здесь и в «Анализ ИИ»."
+    )
     st.markdown("#### Что можно сделать сегодня")
-    st.info("🌙 Добавьте сон за прошедшую ночь, затем откройте «Анализ ИИ» и оцените нагрузку.")
+    st.info("🌙 Запишите сон за прошлую ночь, а затем посмотрите анализ учебной нагрузки.")
     if demo:
         st.caption("Сейчас включён демонстрационный режим: все показатели вымышленные.")
     else:
@@ -479,11 +488,22 @@ def render_analysis(rows):
         source = "Ввести вручную"
         st.info("Записей сна пока нет — заполните показатели вручную.")
 
+    # Автоматическое чтение того же состояния, что видит учебный симулятор.
+    # Не требуется вручную выбирать источник или переносить данные.
+    stats = portal_stats()
     with st.form("analyze"):
-        st.markdown("#### Учёба")
+        st.markdown("#### Учёба · автоматически из портала (демо)")
         a, b = st.columns(2)
-        deadlines = a.slider("Дедлайны в ближайшие дни", 0, 7, 2)
-        study_tasks = b.slider("Учебные задачи", 1, 11, 4)
+        deadlines = stats["deadlines"]
+        study_tasks = stats["study_tasks"]
+        a.metric("Дедлайны на 7 дней", stats["actual_due"])
+        b.metric("Активных заданий", stats["actual_tasks"])
+        st.caption(
+            "🔗 Данные подставлены из учебного симулятора автоматически. "
+            "Модель поддерживает до 7 дедлайнов и 11 задач; "
+            "при отсутствии задач технически подставляется 1. "
+            "Настоящий IEC/iPortal не подключён."
+        )
 
         st.markdown("#### Восстановление")
         c, d = st.columns(2)
@@ -548,11 +568,108 @@ def render_analysis(rows):
     st.warning("Модель обучена на синтетических данных. Прогноз не является диагнозом или научно подтверждённым риском выгорания.")
 
 
+
+# Независимая учебная симуляция: без входа или подключения к IEC/iPortal.
+# Единый список задач в st.session_state связывает "портал" и анализ ИИ.
+def default_portal_tasks():
+    today = local_today()
+    sample = [
+        ("Архитектурное проектирование", "Эскиз павильона", 1),
+        ("Начертательная геометрия", "Практическая работа", 2),
+        ("История архитектуры", "Подготовка к тесту", 3),
+        ("Английский язык", "Работа с текстом", 5),
+        ("Информационные технологии", "Презентация", 8),
+    ]
+    return [
+        {"id": i + 1, "course": subject, "title": title,
+         "deadline": (today + timedelta(days=offset)).isoformat(), "done": False}
+        for i, (subject, title, offset) in enumerate(sample)
+    ]
+
+
+def portal_tasks():
+    if "mock_portal_tasks" not in st.session_state:
+        st.session_state.mock_portal_tasks = default_portal_tasks()
+    return st.session_state.mock_portal_tasks
+
+
+def portal_stats():
+    """Вызывается и из портала, и из раздела анализа: нет ручной синхронизации."""
+    active = [task for task in portal_tasks() if not task["done"]]
+    due = sum(
+        0 <= (datetime.fromisoformat(task["deadline"]).date() - local_today()).days <= 7
+        for task in active
+    )
+    # Модель обучена на 0–7 дедлайнах и 1–11 заданиях.
+    return {"deadlines": min(7, due), "study_tasks": min(11, max(1, len(active))),
+            "actual_due": due, "actual_tasks": len(active)}
+
+
+def render_portal():
+    st.subheader("🎓 Учебный портал — демонстрация")
+    st.warning(
+        "Неофициальная симуляция: нет подключения к IEC/iPortal. "
+        "Все предметы, задания и сроки являются примерами, а не университетскими данными."
+    )
+    st.caption(
+        "Изменения в заданиях немедленно отражаются в BalanceAI, "
+        "но хранятся только до завершения сессии браузера."
+    )
+    tasks = portal_tasks()
+    stats = portal_stats()
+    a, b, c = st.columns(3)
+    a.metric("Невыполненные задания", stats["actual_tasks"])
+    b.metric("Дедлайны на 7 дней", stats["actual_due"])
+    c.metric("Выполненные задания", sum(task["done"] for task in tasks))
+
+    st.markdown("#### Задания и сроки")
+    for task in sorted(tasks, key=lambda obj: obj["deadline"]):
+        tleft, tright = st.columns([5, 1])
+        tleft.markdown(f"**{task['title']}**")
+        day = datetime.fromisoformat(task["deadline"]).date()
+        days_left = (day - local_today()).days
+        when = "сегодня" if days_left == 0 else (
+            f"через {days_left} дн." if days_left > 0 else "просрочено"
+        )
+        tleft.caption(f"{task['course']} · {day.strftime('%d.%m.%Y')} · {when}")
+        status = tright.checkbox("Готово", value=task["done"], key=f"mock_portal_{task['id']}")
+        task["done"] = status
+
+    st.divider()
+    with st.expander("➕ Добавить задание в симуляцию"):
+        with st.form("portal_add_task", clear_on_submit=True):
+            course = st.text_input("Предмет", placeholder="Например, Архитектурное проектирование")
+            title = st.text_input("Название задания", placeholder="Например, Сдать план")
+            deadline = st.date_input("Дедлайн", value=local_today() + timedelta(days=2))
+            add = st.form_submit_button("Добавить", type="primary")
+        if add:
+            if not course.strip() or not title.strip():
+                st.error("Заполните название предмета и задания.")
+            else:
+                tasks.append({
+                    "id": max((t["id"] for t in tasks), default=0) + 1,
+                    "course": course.strip()[:100], "title": title.strip()[:150],
+                    "deadline": deadline.isoformat(), "done": False,
+                })
+                st.rerun()
+    if st.button("↺ Сбросить демонстрационные задания"):
+        st.session_state.mock_portal_tasks = default_portal_tasks()
+        for key in list(st.session_state.keys()):
+            if key.startswith("mock_portal_"):
+                del st.session_state[key]
+        st.rerun()
+    st.info(
+        "🔗 Автоматическая связь: дедлайны и количество оставшихся заданий "
+        "уже доступны в «Анализ ИИ». При переходе туда ничего переносить не нужно."
+    )
+
+
 def render_about():
     st.subheader("ℹ️ О BalanceAI")
     st.write(
-        "BalanceAI — учебный прототип, который объединяет дневник сна и классификатор "
-        "учебной нагрузки для студентов."
+        "BalanceAI — независимый учебный прототип с дневником сна, "
+        "неофициальной симуляцией учебного портала и ИИ-анализом нагрузки. "
+        "Проект не связан с IEC/iPortal."
     )
     st.markdown("#### Как это работает")
     st.write(
@@ -572,9 +689,11 @@ def render_about():
     )
     st.markdown("#### Сценарий демонстрации")
     st.write(
-        "1. Откройте деморежим.  2. Покажите недельный график сна.  "
-        "3. Перейдите в «Анализ ИИ».  4. Сравните результаты при разных нагрузках.  "
-        "5. Объясните ограничения модели."
+        "1. Откройте деморежим. 2. В «Учебном портале (демо)» отметьте "
+        "задание выполненным или добавьте новое. 3. На главной странице "
+        "покажите автоматически обновлённые дедлайны. 4. В «Анализ ИИ» "
+        "покажите те же числа и выполните прогноз. "
+        "5. Объясните, что данные портала вымышленные."
     )
 
 
@@ -676,13 +795,15 @@ else:
 
 page = st.radio(
     "Навигация",
-    ["🏠 Главная", "🌙 Трекер сна", "📚 Анализ ИИ", "ℹ️ О проекте"],
+    ["🏠 Главная", "🎓 Учебный портал (демо)", "🌙 Трекер сна", "📚 Анализ ИИ", "ℹ️ О проекте"],
     horizontal=True,
     label_visibility="collapsed",
 )
 
 if page == "🏠 Главная":
     render_home(rows, demo)
+elif page == "🎓 Учебный портал (демо)":
+    render_portal()
 elif page == "🌙 Трекер сна":
     render_sleep(sb, user, rows, demo)
 elif page == "📚 Анализ ИИ":
