@@ -303,16 +303,34 @@ def render_recovery(sb):
 
 
 def render_home(rows, demo):
-    st.subheader("Ваш баланс на этой неделе")
-    st.write("Один экран для сна, учебных задач и рекомендаций.")
+    st.subheader("Добро пожаловать!")
+    st.write("Следи за своим сном, заданиями и учебной нагрузкой в одном месте.")
     df = row_dataframe(rows)
     seven = df[df["sleep_date"] >= pd.Timestamp(local_today() - timedelta(days=6))]
+    st.markdown('<div class="section-kicker">Неделя в цифрах</div>', unsafe_allow_html=True)
     a, b, c = st.columns(3)
     a.metric("Средний сон", format_hours(seven.duration_hours.mean()) if not seven.empty else "—")
     b.metric("Ночей с записью", f"{len(seven)} / 7")
     c.metric("Качество сна", f"{seven.sleep_quality.mean():.1f} / 5" if not seven.empty else "—")
+    st.markdown("#### Динамика сна")
+    if seven.empty:
+        st.info("Добавьте запись сна, чтобы увидеть график.")
+    else:
+        days = [
+            (local_today() - timedelta(days=offset)).isoformat()
+            for offset in range(6, -1, -1)
+        ]
+        chart = (
+            seven.assign(day_key=seven.sleep_date.dt.strftime("%Y-%m-%d"))
+            .set_index("day_key")[["duration_hours"]]
+            .reindex(days)
+            .rename(columns={"duration_hours": "Часы сна"})
+        )
+        st.bar_chart(chart, height=260, color="#76a897")
+        st.caption("Столбцы показывают часы сна. Пустые дни — нет записи.")
     stats = portal_stats()
-    st.markdown("#### Нагрузка из учебного портала (демо)")
+    st.markdown('<div class="section-kicker">Связь с учебным порталом</div>', unsafe_allow_html=True)
+    st.markdown("#### Учебная нагрузка (демо)")
     left, right = st.columns(2)
     left.metric("Горящие дедлайны (7 дней)", stats["actual_due"])
     right.metric("Активные задания", stats["actual_tasks"])
@@ -700,23 +718,119 @@ def render_about():
 st.markdown(
     """
 <style>
-.main .block-container {max-width: 1080px; padding-top: 1.6rem; padding-bottom: 3rem;}
+/* BalanceAI design system — distinct independent student project */
+:root {
+  --ba-green:#163d31;
+  --ba-green-2:#255b49;
+  --ba-mint:#8bb4a5;
+  --ba-paper:#f5f8f5;
+  --ba-border:rgba(57,100,79,.17);
+}
+[data-testid="stAppViewContainer"] {
+  background:linear-gradient(180deg,#f5f8f6 0%,#ffffff 270px);
+}
+[data-testid="stHeader"] {background:rgba(245,248,246,.78);}
+.main .block-container {
+  max-width:1120px;
+  padding-top:1.2rem;
+  padding-bottom:3rem;
+}
+h1,h2,h3 {letter-spacing:-.025em;}
+h2,h3 {color:#1b3f33;}
+.hero {
+  border-radius:24px;
+  padding:30px 34px;
+  margin:7px 0 20px;
+  background:linear-gradient(115deg,#123b30 5%,#245f49 68%,#326d56);
+  box-shadow:0 12px 35px rgba(20,63,47,.13);
+}
+.hero .hero-eyebrow {
+  display:inline-block; font-size:.72rem; font-weight:750; letter-spacing:.16em;
+  text-transform:uppercase; color:#b4dbcc; margin-bottom:12px;
+}
+.hero h1 {font-size:2.25rem; line-height:1.1; color:white!important; margin:0;}
+.hero p {color:#d8ece3; margin:12px 0 0; font-size:1.02rem;}
+.hero .hero-line {
+  height:1px; background:rgba(255,255,255,.19); margin:19px 0 14px;
+}
+.hero .hero-meta {color:#b7d8cb;font-size:.82rem;}
 div[data-testid="stMetric"] {
-    border: 1px solid rgba(110, 146, 125, .22);
-    border-radius: 15px; padding: 1rem; background: rgba(125, 165, 142, .055);
+  border:1px solid var(--ba-border);
+  border-radius:18px;
+  padding:1.05rem 1.12rem;
+  background:#ffffff;
+  min-height:120px;
+  box-shadow:0 5px 18px rgba(19,70,48,.035);
 }
-div.stButton > button[kind="primary"], div.stFormSubmitButton > button[kind="primary"] {
-    background: #28654d; border-color: #28654d; border-radius: 12px;
+[data-testid="stMetricLabel"] {color:#65786f;}
+[data-testid="stMetricValue"] {color:#235c47;letter-spacing:-.04em;}
+div[data-testid="stVerticalBlockBorderWrapper"] > div {
+  border-radius:18px;
 }
-div.stButton > button, div.stFormSubmitButton > button {border-radius: 12px;}
-[data-testid="stAppViewContainer"] h1 {letter-spacing: -.045em;}
-.hero {border-radius: 20px; padding: 25px 28px; margin-bottom: 18px;
-       background: linear-gradient(115deg, #153c30, #28644b); color: #ffffff;}
-.hero h1 {color:#fff; margin:0; font-size:2.1rem;}
-.hero p {color:#d0e8dc; margin:9px 0 0; font-size:.98rem;}
+div[data-testid="stForm"] {
+  border:1px solid var(--ba-border);
+  background:#fff;
+  border-radius:19px;
+  padding:20px;
+}
+div.stButton > button, div.stFormSubmitButton > button,
+div.stDownloadButton > button {
+  border-radius:12px;
+  font-weight:600;
+  min-height:40px;
+}
+div.stButton > button[kind="primary"],
+div.stFormSubmitButton > button[kind="primary"] {
+  background:#28694f;
+  border-color:#28694f;
+  color:white;
+}
+div.stButton > button[kind="primary"]:hover,
+div.stFormSubmitButton > button[kind="primary"]:hover {
+  background:#174d39;
+  border-color:#174d39;
+  color:white;
+}
+[data-testid="stAlert"] {border-radius:13px;}
+[data-testid="stExpander"] {border-radius:14px;overflow:hidden;}
+[data-testid="stDataFrame"] {border-radius:14px;overflow:hidden;}
+[data-testid="stRadio"] div[role="radiogroup"] {
+  gap:7px; flex-wrap:wrap;
+}
+[data-testid="stRadio"] div[role="radiogroup"] label {
+  padding:9px 13px;
+  border-radius:12px;
+  background:#ffffff;
+  border:1px solid rgba(52,101,74,.15);
+}
+[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
+  background:#e7f3ed;
+  border-color:rgba(38,106,79,.3);
+}
+.section-kicker {
+  font-size:.72rem;letter-spacing:.13em;font-weight:750;
+  text-transform:uppercase;color:#597f6d;margin:15px 0 2px;
+}
+.caption-banner {
+  border-radius:14px;background:#eaf3ed;padding:14px 17px;
+  color:#285a43;font-size:.88rem;
+}
+@media(max-width:700px) {
+  .main .block-container {padding:1rem .75rem 2rem;}
+  .hero {padding:23px 20px;border-radius:18px;}
+  .hero h1 {font-size:1.85rem;}
+  .hero p {font-size:.92rem;}
+  div[data-testid="stMetric"] {min-height:106px;padding:.78rem;}
+  [data-testid="stMetricValue"] {font-size:1.35rem;}
+}
 </style>
-<div class="hero"><h1>🌿 BalanceAI</h1>
-<p>Умный баланс учебной нагрузки и здоровых привычек сна</p></div>
+<div class="hero">
+  <div class="hero-eyebrow">Студенческий проект · ИИ и благополучие</div>
+  <h1>🌿 BalanceAI</h1>
+  <p>Твой баланс между учёбой и отдыхом</p>
+  <div class="hero-line"></div>
+  <div class="hero-meta">Учебные дедлайны · Сон · Персональные рекомендации</div>
+</div>
     """,
     unsafe_allow_html=True,
 )
