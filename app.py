@@ -90,9 +90,12 @@ def demo_rows():
     rows = []
     for i, hours in enumerate(durations):
         day = today - timedelta(days=len(durations) - i)
+        # В демо время засыпания должно совпадать с показанной длительностью сна.
+        end = datetime.combine(day + timedelta(days=1), time(7, 0))
+        begin = end - timedelta(minutes=round(hours * 60))
         rows.append({
             "id": i + 1, "sleep_date": day.isoformat(),
-            "bedtime": "23:00", "wake_time": "07:00",
+            "bedtime": begin.strftime("%H:%M"), "wake_time": "07:00",
             "duration_hours": hours,
             "sleep_quality": [3, 4, 5, 4, 2, 5, 4][i % 7],
             "awakenings": i % 3,
@@ -462,13 +465,18 @@ def render_sleep(sb, user, rows, demo):
                     "Выберите ночь", options["sleep_date"].dt.strftime("%Y-%m-%d").tolist()
                 )
                 record = options[options["sleep_date"].dt.strftime("%Y-%m-%d") == chosen_date].iloc[0]
+                # Подтверждение снаружи формы: внутри формы checkbox не обновляет
+                # disabled-кнопку до отправки, поэтому удаление было недоступным.
+                confirm_delete = st.checkbox(
+                    "Подтверждаю удаление выбранной записи",
+                    key=f"confirm_delete_{chosen_date}",
+                )
                 with st.form(f"edit_{chosen_date}"):
                     ebed = st.time_input("Засыпание", time.fromisoformat(str(record.bedtime)))
                     ewake = st.time_input("Пробуждение", time.fromisoformat(str(record.wake_time)))
                     eq = st.slider("Качество", 1, 5, int(record.sleep_quality))
                     ea = st.number_input("Пробуждения", 0, 30, int(record.awakenings))
                     update = st.form_submit_button("Сохранить изменения", type="primary")
-                    confirm_delete = st.checkbox("Подтверждаю удаление этой записи")
                     delete = st.form_submit_button("Удалить запись", disabled=not confirm_delete)
                 if update:
                     hours, error = check_sleep(datetime.fromisoformat(chosen_date).date(), ebed, ewake)
